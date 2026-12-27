@@ -903,7 +903,7 @@ local function createQoLPanel(parent)
       local active, t = GV.ActiveKey(), chosen()
       local opts = { { key = "#", label = L["Your active spec is always shown."], header = true } }
       for _, o in ipairs(GV.OtherSpecs()) do
-        if o.key ~= active then opts[#opts + 1] = { key = o.key, label = o.pawn and ("Pawn: " .. o.label) or o.label, checked = t[o.key] and true or false } end
+        if o.key ~= active then opts[#opts + 1] = { key = o.key, label = o.source and (o.source .. ": " .. o.label) or o.label, checked = t[o.key] and true or false } end
       end
       UI.OpenDropDown(self, opts, nil, function(k)
         if k == "#" then return end

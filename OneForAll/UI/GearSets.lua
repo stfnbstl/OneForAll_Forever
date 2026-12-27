@@ -474,7 +474,7 @@ function UI.CreateGearSetView(body)
     if not draft then return end
     local opts, cur = { { key = "#", label = L["None"] } }, "#"
     for _, o in ipairs(GV.OtherSpecs()) do
-      opts[#opts + 1] = { key = o.key, label = o.pawn and ("Pawn: " .. o.label) or o.label }
+      opts[#opts + 1] = { key = o.key, label = o.source and (o.source .. ": " .. o.label) or o.label }
       if draft.specs[o.key] then cur = o.key end
     end
     UI.OpenDropDown(self, opts, cur, function(k)
