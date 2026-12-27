@@ -62,7 +62,7 @@ local function isUpgrade(id, nowOnly, link)
     local minLevel = select(5, GetItemInfo(id))
     if minLevel and UnitLevel and minLevel > UnitLevel("player") then return false end
   end
-  local kind = FLT.GearValue.Change(id, link)
+  local kind = FLT.GearValue.Change(id, link, nowOnly)
   if kind ~= "up" and kind ~= "new" then
     -- no upgrade for the spec in use, but for another spec of a gear set (6.11.0-beta7, user 06.12.2026: "aufwertung fuer den second
     -- spec ... dann blauer pfeil"): 2nd value "spec" = the blue arrow

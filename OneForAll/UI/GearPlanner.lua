@@ -985,32 +985,26 @@ function UI.CreateGearPlanner(parent)
     GameTooltip:Show()
   end)
   specBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  -- "Use Pawn" in the top right corner, only with Pawn installed (6.5.0-beta24, user 29.11.: "Use Pawn as Active Spec ... das von pawn"):
-  -- the specs take the weights of Pawn's scale with the same name
-  -- small, bottom right above "Reset" (beta26, user 29.11.: "vielleicht unten rechts, da ist noch genug platz"; beta25 above the head slot)
-  local pawnCb = FLT.SkinBlizz(CreateFrame("CheckButton", nil, left, "UICheckButtonTemplate"))
-  pawnCb:SetSize(14, 14); pawnCb:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -12, 48); pawnCb:Hide() -- (48: the Gear Score line sits between it and Reset, 6.19.0-beta5)
-  pawnCb.label = newText(pawnCb, "GameFontNormalSmall"); pawnCb.label:SetPoint("RIGHT", pawnCb, "LEFT", -1, 0); pawnCb.label:SetText("Pawn")
-  pawnCb:SetHitRectInsets(-30, 0, 0, 0) -- (the label counts as the switch too)
-  pawnCb:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(L["Use Pawn"], 1, 0.82, 0)
-    GameTooltip:AddLine(L["Your specs take the weights of Pawn's scale with the same name (e.g. \"Hunter: Beast Mastery\") - here, in tooltips, bags and loot rolls. A change in Pawn counts at once. A spec without such a scale keeps OneForAll's weights."], 1, 1, 1, true)
+  -- Automatic scale matching for native specs, when a weight source is available.
+  local source = FLT.GearValue and FLT.GearValue.WeightSource
+  local scaleCb = FLT.SkinBlizz(CreateFrame("CheckButton", nil, left, "UICheckButtonTemplate"))
+  scaleCb:SetSize(14, 14); scaleCb:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -12, 48); scaleCb:Hide() -- (48: the Gear Score line sits between it and Reset, 6.19.0-beta5)
+  scaleCb.label = newText(scaleCb, "GameFontNormalSmall"); scaleCb.label:SetPoint("RIGHT", scaleCb, "LEFT", -1, 0); scaleCb.label:SetText(source and source.name or "")
+  scaleCb:SetHitRectInsets(-30, 0, 0, 0) -- (the label counts as the switch too)
+  scaleCb:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(L[source.title], 1, 0.82, 0)
+    GameTooltip:AddLine(L[source.description], 1, 1, 1, true)
     GameTooltip:Show()
   end)
-  pawnCb:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  scaleCb:SetScript("OnLeave", function() GameTooltip:Hide() end)
   local refreshSlots -- forward
   local function afterWeights() refreshSlots(); f.paintSlots(); refreshList() end
-  pawnCb:SetScript("OnClick", function(self) if FLT.GearValue and FLT.GearValue.HasPawn and FLT.GearValue.HasPawn() then FLT.GearValue.SetUsePawn(self:GetChecked()); afterWeights() end end)
+  scaleCb:SetScript("OnClick", function(self)
+    if source and source.Available() then source.SetEnabled(self:GetChecked()); afterWeights() end
+  end)
   specBtn:SetScript("OnClick", function(self)
     local GV = FLT.GearValue; if not GV then return end
-    local specs, pick, auto = GV.Specs()
-    local opts = { { key = 0, label = L["Active spec"] .. (auto and specs[auto] and ("  |cffb0b0b0(" .. L[specs[auto].name] .. ")|r") or "") } }
-    for i, sp in ipairs(specs) do opts[#opts + 1] = { key = i, label = L[sp.name] } end
-    -- own weights (5.7.3, Discord sparkledooks, user 27.10.); several named profiles since 6.5.0-beta17
-    local profiles, cur = GV.Profiles()
-    for i, pr in ipairs(profiles) do opts[#opts + 1] = { key = "p" .. i, label = pr.name } end
-    -- the scales shown in Pawn, read live from Pawn (6.5.0-beta22)
-    for _, sc in ipairs(GV.PawnScales and GV.PawnScales() or {}) do opts[#opts + 1] = { key = sc.key, label = "Pawn: " .. sc.name } end
+    local opts, pick, cur = GV.SpecOptions()
     -- no own weights (all deleted, beta25): "Add custom weights..." makes one and opens the editor
     -- gear sets with a spec (6.11.0-beta7, user 06.12.2026: "standardmaessig im aktiven spec ... man aber wechseln kann auf ein anderes
     -- gearset"): picking one takes its spec's weights AND compares with the set's items instead of what is worn
@@ -1025,7 +1019,7 @@ function UI.CreateGearPlanner(parent)
       end
     end
     opts[#opts + 1] = { key = "edit", label = "|cffd9a63a" .. (cur > 0 and L["Edit custom weights..."] or L["Add custom weights..."]) .. "|r" }
-    UI.OpenDropDown(self, opts, curKey or (pick == "custom" and ("p" .. cur)) or pick or 0, function(k)
+    UI.OpenDropDown(self, opts, curKey or pick, function(k)
       if k == "#" then return end
       local sn = type(k) == "string" and tonumber(k:match("^set(%d+)$"))
       if sn then
@@ -1040,13 +1034,12 @@ function UI.CreateGearPlanner(parent)
       -- (gearBase, not baseName: a base that rests because of the spec would come back with this pick, 6.21.0-beta4)
       if GV.SetBase and type(OneForAllCharDB) == "table" and OneForAllCharDB.gearBase and not Who.key and (k ~= "edit" or not baseName) then GV.SetBase(nil); f.loadModel() end -- (any other pick compares with the worn gear again)
       if k == "edit" then
-        if cur > 0 then GV.SetSpec("custom") else GV.NewProfile() end
+        GV.PickSpec("custom")
         afterWeights()
         if UI.ShowWeightEditor then UI.ShowWeightEditor(afterWeights) end
         return
       end
-      local pn = type(k) == "string" and tonumber(k:match("^p(%d+)$"))
-      if pn then GV.SelectProfile(pn) else GV.SetSpec(k ~= 0 and k or nil) end
+      GV.PickSpec(k)
       afterWeights()
     end, 220)
   end)
@@ -1243,9 +1236,11 @@ function UI.CreateGearPlanner(parent)
     who:SetText(string.format(L["Level %s"], lvl) .. " |c" .. (cc and cc.colorStr or "ffffffff") .. (className or "") .. "|r")
     local GVx = FLT.GearValue
     local baseSet = GVx and GVx.Base and GVx.Base() -- (compared with this gear set, not with what is worn)
-    specBtn.text:SetText(spec and ((GVx.DisplayName and GVx.DisplayName() or L[spec]) .. (GVx.FromPawn and GVx.FromPawn() and "  |cff8fd16a(Pawn)|r" or "")
+    local scales = source and not GVx.Provider().key and source.Available()
+    local suffix = scales and GVx.WeightScale() and ("  |cff8fd16a(" .. source.name .. ")|r") or ""
+    specBtn.text:SetText(spec and ((GVx.DisplayName and GVx.DisplayName() or L[spec]) .. suffix
       .. (baseSet and ("  |cff6fb2ff" .. baseSet .. "|r") or "")) or ""); specBtn:SetShown(spec ~= nil)
-    pawnCb:SetShown(GVx and GVx.HasPawn and GVx.HasPawn() or false); pawnCb:SetChecked(GVx and GVx.UsePawn and GVx.UsePawn() or false)
+    scaleCb:SetShown(scales or false); scaleCb:SetChecked(scales and source.Enabled() or false)
     nameFS:SetText(plannedName()) -- first and surname (6.15.0-beta2)
     specBtn:SetWidth((specBtn.text:GetStringWidth() or 60) + 18)
     -- centre the face and the three rows together
@@ -2221,9 +2216,10 @@ function UI.CreateGearPlanner(parent)
     local id = GetInventoryItemID and GetInventoryItemID("player", slot)
     local cur = wornEnchant(slot)
     local GV = FLT.GearValue
-    local gearTot = GV and GV.Total()
+    local gearTot = GV and GV.EnchantTotal()
     local curV = (cur and GV and GV.EnchantValue(cur, slot, id)) or 0
-    title:SetText(string.format(L[tab == "wish" and N"Wishlist: %s" or N"Enchants: %s"], SW(SLOT_NAME[slot]) or ""))
+    local source = GV and GV.Provider().key and "OFA " or ""
+    title:SetText(source .. string.format(L[tab == "wish" and N"Wishlist: %s" or N"Enchants: %s"], SW(SLOT_NAME[slot]) or ""))
     wipe(elist)
     local hasCur = false
     for _, o in ipairs(id and enchantOptions(id) or {}) do
@@ -2453,12 +2449,13 @@ function UI.CreateGearPlanner(parent)
           local jk = e.link or e.id -- a bonus variant has its own Value
           local j = judged[jk]
           if j == nil then
-            local kind = GV.Change(e.id, e.link)
-            if kind == "up" or kind == "new" then local _, d = GV.Upgrade(e.id, e.link); j = d or 0
-            elseif kind then j = false -- judged: no upgrade
-            elseif GV.Upgrade(e.id, e.link) then later = true -- the item has a Value, the WORN gear's data is not there yet
-            elseif GetItemInfo(e.id) then j = false -- no Value for us (kept only once the CLIENT has the item's data)
-            else PW.want(e.id) end
+            local loading
+            j, loading = GV.PlannerGain(e.id, e.link)
+            if j == nil then
+              if not GetItemInfo(e.id) then PW.want(e.id)
+              elseif loading then later = true
+              else j = false end
+            end
             -- (6.2.11-beta22, Discord Mith / Canadian Crippler 17.11.: "e.name" is our own data's name and always there, so
             -- every item the client had not loaded yet after a /reload was kept as "no upgrade" - dungeon items gone)
             -- (6.2.11, Discord floatinghead7 17.11.: with one worn item still loading, everything was judged "no upgrade"

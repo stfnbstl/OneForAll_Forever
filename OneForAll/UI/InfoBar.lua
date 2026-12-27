@@ -861,19 +861,14 @@ add({ key = "spec", label = N"Spec for the Value", icon = "Interface\\Icons\\INV
   -- pick the spec right here (user 08.11.), the same list as in the Gear Planner
   click = function(c)
     local GV = FLT.GearValue
-    if not (GV and GV.Specs and UI.OpenDropDown) then return end
-    local specs, pick, auto = GV.Specs()
-    local opts = { { key = 0, label = L["Active spec"] .. (auto and specs[auto] and ("  |cffb0b0b0(" .. L[specs[auto].name] .. ")|r") or "") } }
-    for i, sp in ipairs(specs) do opts[#opts + 1] = { key = i, label = L[sp.name] } end
-    local profiles, cur = GV.Profiles() -- the own weight profiles by name (6.5.0-beta17)
-    for i, pr in ipairs(profiles) do opts[#opts + 1] = { key = "p" .. i, label = pr.name } end
-    for _, sc in ipairs(GV.PawnScales and GV.PawnScales() or {}) do opts[#opts + 1] = { key = sc.key, label = "Pawn: " .. sc.name } end
-    UI.OpenDropDown(c, opts, pick == "custom" and ("p" .. cur) or pick or 0, function(k)
-      local pn = type(k) == "string" and tonumber(k:match("^p(%d+)$"))
-      if pn then GV.SelectProfile(pn) else GV.SetSpec(k ~= 0 and k or nil) end
+    if not (GV and GV.SpecOptions and UI.OpenDropDown) then return end
+    local opts, pick = GV.SpecOptions()
+    UI.OpenDropDown(c, opts, pick, function(k)
+      GV.PickSpec(k)
       -- (not while the planner plans for another character: that pick is his)
       if type(OneForAllCharDB) == "table" and OneForAllCharDB.gearBase and not (FLT.Who and FLT.Who.key) then GV.SetBase(nil) end -- (as in the Gear Planner: compared with the worn gear again)
-      if IB.Refresh then IB.Refresh("spec") end
+      local planner = UI.GearPlannerInstance
+      if planner and planner:IsVisible() then planner:Refresh() end
     end, 220)
   end })
 

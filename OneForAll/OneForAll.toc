@@ -5,7 +5,7 @@
 ## X-License: GPL-3.0-or-later
 ## Version: 6.22.0
 ## IconTexture: Interface\AddOns\OneForAll\Assets\minimap_icon
-## OptionalDeps: Baganator
+## OptionalDeps: Baganator, ForeverLevelingBiS
 ## SavedVariables: OneForAllDB, ForeverCompanionDB, ForeverLibraryTrackerDB
 ## SavedVariablesPerCharacter: OneForAllCharDB, ForeverCompanionCharDB
 
@@ -170,6 +170,8 @@ UI\GearPlanner.lua
 UI\Characters.lua
 UI\GearSets.lua
 UI\GearValue.lua
+UI\GearPawn.lua
+UI\GearForeverLevelingBiS.lua
 UI\GearMarks.lua
 UI\Armory.lua
 UI\AHTab.lua
